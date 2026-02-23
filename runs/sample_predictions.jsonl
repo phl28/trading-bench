@@ -1,0 +1,6 @@
+{"id":"tech_001","response":{"selected":["NVDA","AMD"]},"latency_ms":1280,"cost_usd":0.0051,"tokens_in":940,"tokens_out":120}
+{"id":"tech_002","response":{"ranked":["NVDA","SMCI","AMD","AAPL"]},"latency_ms":1310,"cost_usd":0.0054,"tokens_in":920,"tokens_out":96}
+{"id":"fund_001","response":{"selected":["META","GOOGL"]},"latency_ms":1420,"cost_usd":0.0048,"tokens_in":760,"tokens_out":88}
+{"id":"fund_002","response":{"upside_pct":11.8},"latency_ms":1190,"cost_usd":0.0032,"tokens_in":540,"tokens_out":54}
+{"id":"news_001","response":{"label":"down","confidence":0.74},"latency_ms":1350,"cost_usd":0.0036,"tokens_in":610,"tokens_out":68}
+{"id":"news_002","response":{"predicted_move_pct":-1.9},"latency_ms":1375,"cost_usd":0.0037,"tokens_in":640,"tokens_out":72}
