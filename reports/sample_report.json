@@ -31,7 +31,12 @@
     "p95_latency_ms": 1408.0,
     "total_cost_usd": 0.03780000000000001,
     "tokens_in": 6500,
-    "tokens_out": 732
+    "tokens_out": 732,
+    "cache_hit_tokens": 5120.0,
+    "cache_miss_tokens": 1380.0,
+    "cache_read_tokens": 5120.0,
+    "cache_write_tokens": 700.0,
+    "cache_hit_ratio": 0.7876923076923077
   },
   "per_task": [
     {

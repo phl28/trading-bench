@@ -26,6 +26,7 @@ def flatten_row_for_csv(row: Dict[str, Any], category_keys: List[str]) -> Dict[s
         "overall_score": row.get("overall_score"),
         "coverage": row.get("coverage"),
         "missing_predictions": row.get("missing_predictions"),
+        "cache_hit_ratio": row.get("cache_hit_ratio"),
         "mean_latency_ms": row.get("mean_latency_ms"),
         "p95_latency_ms": row.get("p95_latency_ms"),
         "total_cost_usd": row.get("total_cost_usd"),
@@ -100,6 +101,7 @@ def main() -> None:
                 "coverage": report["coverage"],
                 "missing_predictions": report["missing_predictions"],
                 "category_scores": report["category_scores"],
+                "cache_hit_ratio": telemetry["cache_hit_ratio"],
                 "mean_latency_ms": telemetry["mean_latency_ms"],
                 "p95_latency_ms": telemetry["p95_latency_ms"],
                 "total_cost_usd": telemetry["total_cost_usd"],
@@ -123,7 +125,8 @@ def main() -> None:
     for row in rows:
         print(
             f"{row['rank']:>2}. {row['model']:<24} score={row['overall_score']:.4f} "
-            f"coverage={row['coverage']:.2%} missing={row['missing_predictions']}"
+            f"coverage={row['coverage']:.2%} missing={row['missing_predictions']} "
+            f"cache_hit={row['cache_hit_ratio']:.2%}"
         )
 
     if failures:

@@ -9,6 +9,7 @@ Primary question:
 
 Secondary question:
 - Is it efficient enough (latency + cost) for production workflows?
+  - Efficiency never changes benchmark rank; it is tracked separately as telemetry.
 
 ## 2. Task taxonomy
 
@@ -79,7 +80,11 @@ One prediction per line:
     "rationale": "Guidance cut dominates beat."
   },
   "latency_ms": 1330,
-  "cost_usd": 0.0048
+  "cost_usd": 0.0048,
+  "cache_hit_tokens": 900,
+  "cache_miss_tokens": 300,
+  "cache_read_tokens": 900,
+  "cache_write_tokens": 0
 }
 ```
 
@@ -95,12 +100,14 @@ Current deterministic metrics in `src/eval.py`:
 - `judge_score` (optional passthrough if you store precomputed rubric score in `response`)
 
 Final score = weighted average across all tasks.
+Cost, latency, and cache fields do not affect score.
 
 Also report:
 - Per-split score (`train/dev/test`)
 - Per-category score
 - Missing prediction count
 - Aggregate latency/cost/tokens (if present in prediction rows)
+- Cache hit ratio (`cache_hit_tokens / (cache_hit_tokens + cache_miss_tokens)`)
 
 ## 7. Suggested leaderboard columns
 
@@ -147,3 +154,6 @@ Dexter-style eval is strong for answer quality checks. For trading, objective ou
   - Supports split filtering (`--split dev,test`) and strict guardrails.
 - `src/leaderboard.py`
   - Batch-evaluates multiple prediction files and outputs ranked leaderboard tables.
+- `docs/provider-cache-playbook.md`
+  - Direct API cache usage guide per provider.
+  - Defines normalized cache telemetry fields and run ordering practices.

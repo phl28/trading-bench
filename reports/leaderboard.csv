@@ -1,3 +1,3 @@
-rank,model,predictions_file,overall_score,coverage,missing_predictions,mean_latency_ms,p95_latency_ms,total_cost_usd,tokens_in,tokens_out,category_fundamental_screen,category_news_impact,category_technical_screen
-1,sample_predictions,runs/sample_predictions.jsonl,0.7603142516534375,1.0,0,1310.0,1408.0,0.03780000000000001,6500,732,1.0,0.6666666666666666,0.614276088293646
-2,sample_predictions_alt,runs/sample_predictions_alt.jsonl,0.18673400630668902,1.0,0,956.6666666666666,1010.0,0.0233,5690,498,0.16666666666666666,0.0,0.39353535225340036
+rank,model,predictions_file,overall_score,coverage,missing_predictions,cache_hit_ratio,mean_latency_ms,p95_latency_ms,total_cost_usd,tokens_in,tokens_out,category_fundamental_screen,category_news_impact,category_technical_screen
+1,sample_predictions,runs/sample_predictions.jsonl,0.7603142516534375,1.0,0,0.7876923076923077,1310.0,1408.0,0.03780000000000001,6500,732,1.0,0.6666666666666666,0.614276088293646
+2,sample_predictions_alt,runs/sample_predictions_alt.jsonl,0.18673400630668902,1.0,0,0.3163444639718805,956.6666666666666,1010.0,0.0233,5690,498,0.16666666666666666,0.0,0.39353535225340036

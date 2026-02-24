@@ -153,7 +153,14 @@ def validate_prediction_row(row: Dict[str, Any], index: int) -> Tuple[List[str],
     elif response_obj is not None and not isinstance(response_obj, dict):
         warnings.append(f"{prefix}: response is not an object (evaluator will wrap it as {{\"value\": ...}})")
 
-    for numeric_field in ["latency_ms", "cost_usd"]:
+    for numeric_field in [
+        "latency_ms",
+        "cost_usd",
+        "cache_hit_tokens",
+        "cache_miss_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens",
+    ]:
         if numeric_field in row and not _is_number(row.get(numeric_field)):
             errors.append(f"{prefix}: {numeric_field} must be numeric when present")
     for int_field in ["tokens_in", "tokens_out"]:
@@ -250,4 +257,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

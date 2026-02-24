@@ -11,6 +11,7 @@
         "news_impact": 0.6666666666666666,
         "technical_screen": 0.614276088293646
       },
+      "cache_hit_ratio": 0.7876923076923077,
       "mean_latency_ms": 1310.0,
       "p95_latency_ms": 1408.0,
       "total_cost_usd": 0.03780000000000001,
@@ -29,6 +30,7 @@
         "news_impact": 0.0,
         "technical_screen": 0.39353535225340036
       },
+      "cache_hit_ratio": 0.3163444639718805,
       "mean_latency_ms": 956.6666666666666,
       "p95_latency_ms": 1010.0,
       "total_cost_usd": 0.0233,

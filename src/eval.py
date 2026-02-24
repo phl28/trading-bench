@@ -69,6 +69,22 @@ def to_float(value: Any) -> float:
     raise ValueError(f"Cannot convert {type(value)} to float")
 
 
+def to_number_or_none(value: Any) -> Optional[float]:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        stripped = value.strip()
+        if not stripped:
+            return None
+        try:
+            return float(stripped)
+        except ValueError:
+            return None
+    return None
+
+
 def clamp01(value: float) -> float:
     return max(0.0, min(1.0, value))
 
@@ -117,6 +133,100 @@ def find_duplicate_ids(rows: List[Dict[str, Any]], key: str = "id") -> List[str]
             dups.add(str_value)
         seen.add(str_value)
     return sorted(dups)
+
+
+def extract_first_numeric(obj: Dict[str, Any], paths: List[str]) -> Optional[float]:
+    for path in paths:
+        value = get_field(obj, path, None)
+        parsed = to_number_or_none(value)
+        if parsed is not None:
+            return parsed
+    return None
+
+
+def extract_cache_telemetry(prediction: Dict[str, Any]) -> Dict[str, float]:
+    input_tokens = extract_first_numeric(
+        prediction,
+        [
+            "tokens_in",
+            "input_tokens",
+            "prompt_tokens",
+            "usage.input_tokens",
+            "usage.prompt_tokens",
+            "usage.inputTokenCount",
+            "usage.promptTokenCount",
+        ],
+    )
+
+    cached_input_tokens = extract_first_numeric(
+        prediction,
+        [
+            "cached_tokens",
+            "cached_input_tokens",
+            "prompt_tokens_details.cached_tokens",
+            "usage.cached_tokens",
+            "usage.prompt_tokens_details.cached_tokens",
+            "usage.promptTokensDetails.cachedTokens",
+            "usage.input_tokens_details.cached_tokens",
+        ],
+    )
+
+    cache_hit_tokens = extract_first_numeric(
+        prediction,
+        [
+            "cache_hit_tokens",
+            "usage.cache_hit_tokens",
+            "usage.prompt_cache_hit_tokens",
+            "usage.cacheHitInputTokens",
+        ],
+    )
+    if cache_hit_tokens is None and cached_input_tokens is not None:
+        cache_hit_tokens = cached_input_tokens
+
+    cache_miss_tokens = extract_first_numeric(
+        prediction,
+        [
+            "cache_miss_tokens",
+            "prompt_tokens_details.uncached_tokens",
+            "usage.cache_miss_tokens",
+            "usage.prompt_tokens_details.uncached_tokens",
+            "usage.promptTokensDetails.uncachedTokens",
+            "usage.cacheMissInputTokens",
+        ],
+    )
+    if cache_miss_tokens is None and input_tokens is not None and cache_hit_tokens is not None:
+        cache_miss_tokens = max(0.0, input_tokens - cache_hit_tokens)
+
+    cache_read_tokens = extract_first_numeric(
+        prediction,
+        [
+            "cache_read_tokens",
+            "cache_read_input_tokens",
+            "usage.cache_read_tokens",
+            "usage.cache_read_input_tokens",
+            "usage.cacheReadInputTokens",
+        ],
+    )
+    if cache_read_tokens is None and cache_hit_tokens is not None:
+        cache_read_tokens = cache_hit_tokens
+
+    cache_write_tokens = extract_first_numeric(
+        prediction,
+        [
+            "cache_write_tokens",
+            "cache_creation_input_tokens",
+            "usage.cache_write_tokens",
+            "usage.cache_creation_input_tokens",
+            "usage.cacheCreationInputTokens",
+        ],
+    )
+
+    return {
+        "cache_hit_tokens": cache_hit_tokens or 0.0,
+        "cache_miss_tokens": cache_miss_tokens or 0.0,
+        "cache_read_tokens": cache_read_tokens or 0.0,
+        "cache_write_tokens": cache_write_tokens or 0.0,
+    }
 
 
 def score_exact_match(pred: Any, truth: Any, _: Dict[str, Any]) -> Tuple[float, Dict[str, Any]]:
@@ -290,6 +400,10 @@ def evaluate(
     total_cost_usd = 0.0
     tokens_in = 0
     tokens_out = 0
+    cache_hit_tokens = 0.0
+    cache_miss_tokens = 0.0
+    cache_read_tokens = 0.0
+    cache_write_tokens = 0.0
 
     for task in dataset_rows:
         task_id_raw = task.get("id")
@@ -329,6 +443,12 @@ def evaluate(
             if isinstance(out_val, int):
                 tokens_out += out_val
 
+            cache_stats = extract_cache_telemetry(prediction)
+            cache_hit_tokens += cache_stats["cache_hit_tokens"]
+            cache_miss_tokens += cache_stats["cache_miss_tokens"]
+            cache_read_tokens += cache_stats["cache_read_tokens"]
+            cache_write_tokens += cache_stats["cache_write_tokens"]
+
         results.append(
             {
                 "id": task_id_raw,
@@ -356,6 +476,11 @@ def evaluate(
     }
 
     coverage = ((len(dataset_rows) - missing_predictions) / len(dataset_rows)) if dataset_rows else 0.0
+    cache_hit_ratio = (
+        cache_hit_tokens / (cache_hit_tokens + cache_miss_tokens)
+        if (cache_hit_tokens + cache_miss_tokens) > 0
+        else 0.0
+    )
 
     report = {
         "tasks_total": len(dataset_rows),
@@ -377,6 +502,11 @@ def evaluate(
             "total_cost_usd": total_cost_usd,
             "tokens_in": tokens_in,
             "tokens_out": tokens_out,
+            "cache_hit_tokens": cache_hit_tokens,
+            "cache_miss_tokens": cache_miss_tokens,
+            "cache_read_tokens": cache_read_tokens,
+            "cache_write_tokens": cache_write_tokens,
+            "cache_hit_ratio": cache_hit_ratio,
         },
         "per_task": results,
     }
@@ -441,7 +571,8 @@ def print_summary(dataset_path: Path, predictions_path: Path, report: Dict[str, 
         f"p95_latency_ms={telemetry['p95_latency_ms']:.1f}, "
         f"total_cost_usd={telemetry['total_cost_usd']:.4f}, "
         f"tokens_in={telemetry['tokens_in']}, "
-        f"tokens_out={telemetry['tokens_out']}"
+        f"tokens_out={telemetry['tokens_out']}, "
+        f"cache_hit_ratio={telemetry['cache_hit_ratio']:.2%}"
     )
 
 

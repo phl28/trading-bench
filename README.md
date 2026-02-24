@@ -18,6 +18,12 @@ Trading evals are easy to distort when task framing or data timing is loose. Thi
 - Split-aware reporting (`train/dev/test`)
 - Category-level breakdowns
 
+## Scoring policy
+
+- Benchmark rank is based only on task quality metrics (`overall_score`, split/category/metric breakdowns).
+- Cost, latency, and cache metrics are telemetry only and do not change benchmark ranking.
+- Cache optimization (batching, warm prefixes, explicit cache writes/reads) is allowed only when output quality is unchanged.
+
 ## Quick start
 
 1. Validate inputs:
@@ -67,12 +73,13 @@ Task row:
 Prediction row:
 
 ```json
-{"id":"news_test_001","response":{"predicted_move_pct":-2.2},"latency_ms":1390,"cost_usd":0.0039}
+{"id":"news_test_001","response":{"predicted_move_pct":-2.2},"latency_ms":1390,"cost_usd":0.0039,"cache_hit_tokens":500,"cache_miss_tokens":160,"cache_read_tokens":500,"cache_write_tokens":0}
 ```
 
 ## Files
 
 - `docs/benchmark-spec.md`: benchmark design and roadmap
+- `docs/provider-cache-playbook.md`: provider-specific direct API cache usage
 - `data/tasks.sample.jsonl`: sample `train/dev/test` tasks
 - `runs/sample_predictions.jsonl`: stronger sample model run
 - `runs/sample_predictions_alt.jsonl`: weaker sample model run
