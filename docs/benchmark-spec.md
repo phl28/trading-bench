@@ -97,6 +97,7 @@ Current deterministic metrics in `src/eval.py`:
 Final score = weighted average across all tasks.
 
 Also report:
+- Per-split score (`train/dev/test`)
 - Per-category score
 - Missing prediction count
 - Aggregate latency/cost/tokens (if present in prediction rows)
@@ -136,3 +137,13 @@ Also report:
 
 Dexter-style eval is strong for answer quality checks. For trading, objective outcome-linked labels should dominate the benchmark score. Use judge-based grading only as a secondary signal for explanation clarity.
 
+## 11. Implementation scripts
+
+- `src/validate.py`
+  - Validates dataset and prediction JSONL structure.
+  - Detects duplicate IDs and metric config issues.
+- `src/eval.py`
+  - Computes weighted overall score plus split/category/metric breakdowns.
+  - Supports split filtering (`--split dev,test`) and strict guardrails.
+- `src/leaderboard.py`
+  - Batch-evaluates multiple prediction files and outputs ranked leaderboard tables.

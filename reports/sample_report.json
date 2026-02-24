@@ -1,29 +1,42 @@
 {
-  "tasks_total": 6,
-  "tasks_scored": 6,
+  "tasks_total": 9,
+  "tasks_scored": 9,
   "missing_predictions": 0,
-  "overall_score": 0.7238047108134896,
+  "coverage": 1.0,
+  "overall_score": 0.7603142516534375,
+  "split_scores": {
+    "dev": 0.614276088293646,
+    "test": 0.8333333333333334,
+    "train": 0.8333333333333334
+  },
   "category_scores": {
     "fundamental_screen": 1.0,
-    "news_impact": 0.5,
-    "technical_screen": 0.671414132440469
+    "news_impact": 0.6666666666666666,
+    "technical_screen": 0.614276088293646
   },
   "metric_scores": {
     "class_accuracy": 1.0,
-    "numeric_tolerance": 0.5,
+    "exact_match": 1.0,
+    "numeric_tolerance": 0.6666666666666666,
     "ranking_ndcg_at_k": 0.8428282648809379,
-    "set_f1": 0.75
+    "set_f1": 0.6666666666666666
+  },
+  "input_checks": {
+    "duplicate_task_ids": [],
+    "duplicate_prediction_ids": [],
+    "extra_prediction_ids": []
   },
   "telemetry": {
-    "mean_latency_ms": 1320.8333333333333,
-    "p95_latency_ms": 1408.75,
-    "total_cost_usd": 0.025800000000000003,
-    "tokens_in": 4410,
-    "tokens_out": 498
+    "mean_latency_ms": 1310.0,
+    "p95_latency_ms": 1408.0,
+    "total_cost_usd": 0.03780000000000001,
+    "tokens_in": 6500,
+    "tokens_out": 732
   },
   "per_task": [
     {
-      "id": "tech_001",
+      "id": "tech_train_001",
+      "split": "train",
       "category": "technical_screen",
       "metric": "set_f1",
       "weight": 1.0,
@@ -35,7 +48,33 @@
       }
     },
     {
-      "id": "tech_002",
+      "id": "fund_train_001",
+      "split": "train",
+      "category": "fundamental_screen",
+      "metric": "set_f1",
+      "weight": 1.0,
+      "score": 1.0,
+      "details": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    {
+      "id": "news_train_001",
+      "split": "train",
+      "category": "news_impact",
+      "metric": "class_accuracy",
+      "weight": 1.0,
+      "score": 1.0,
+      "details": {
+        "pred": "down",
+        "truth": "down"
+      }
+    },
+    {
+      "id": "tech_dev_001",
+      "split": "dev",
       "category": "technical_screen",
       "metric": "ranking_ndcg_at_k",
       "weight": 1.0,
@@ -48,19 +87,8 @@
       }
     },
     {
-      "id": "fund_001",
-      "category": "fundamental_screen",
-      "metric": "set_f1",
-      "weight": 1.0,
-      "score": 1.0,
-      "details": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0
-      }
-    },
-    {
-      "id": "fund_002",
+      "id": "fund_dev_001",
+      "split": "dev",
       "category": "fundamental_screen",
       "metric": "numeric_tolerance",
       "weight": 1.0,
@@ -73,18 +101,8 @@
       }
     },
     {
-      "id": "news_001",
-      "category": "news_impact",
-      "metric": "class_accuracy",
-      "weight": 1.0,
-      "score": 1.0,
-      "details": {
-        "pred": "down",
-        "truth": "down"
-      }
-    },
-    {
-      "id": "news_002",
+      "id": "news_dev_001",
+      "split": "dev",
       "category": "news_impact",
       "metric": "numeric_tolerance",
       "weight": 1.0,
@@ -94,6 +112,45 @@
         "truth": -3.2,
         "tolerance": 1.0,
         "abs_diff": 1.3000000000000003
+      }
+    },
+    {
+      "id": "tech_test_001",
+      "split": "test",
+      "category": "technical_screen",
+      "metric": "set_f1",
+      "weight": 1.0,
+      "score": 0.5,
+      "details": {
+        "precision": 0.5,
+        "recall": 0.5,
+        "f1": 0.5
+      }
+    },
+    {
+      "id": "fund_test_001",
+      "split": "test",
+      "category": "fundamental_screen",
+      "metric": "exact_match",
+      "weight": 1.0,
+      "score": 1.0,
+      "details": {
+        "pred": "LLY",
+        "truth": "LLY"
+      }
+    },
+    {
+      "id": "news_test_001",
+      "split": "test",
+      "category": "news_impact",
+      "metric": "numeric_tolerance",
+      "weight": 1.0,
+      "score": 1.0,
+      "details": {
+        "pred": -2.2,
+        "truth": -1.5,
+        "tolerance": 1.0,
+        "abs_diff": 0.7000000000000002
       }
     }
   ]

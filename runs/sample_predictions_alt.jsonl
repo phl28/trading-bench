@@ -1,0 +1,9 @@
+{"id":"tech_train_001","response":{"selected":["AAPL","AMD"]},"latency_ms":910,"cost_usd":0.0028,"tokens_in":820,"tokens_out":66}
+{"id":"fund_train_001","response":{"selected":["META","IBM"]},"latency_ms":1020,"cost_usd":0.0030,"tokens_in":700,"tokens_out":72}
+{"id":"news_train_001","response":{"label":"up"},"latency_ms":980,"cost_usd":0.0025,"tokens_in":590,"tokens_out":58}
+{"id":"tech_dev_001","response":{"ranked":["AMD","NVDA","SMCI","AAPL"]},"latency_ms":995,"cost_usd":0.0029,"tokens_in":760,"tokens_out":60}
+{"id":"fund_dev_001","response":{"upside_pct":8.4},"latency_ms":900,"cost_usd":0.0023,"tokens_in":470,"tokens_out":40}
+{"id":"news_dev_001","response":{"predicted_move_pct":-0.7},"latency_ms":965,"cost_usd":0.0024,"tokens_in":560,"tokens_out":52}
+{"id":"tech_test_001","response":{"selected":["MSFT","NOW"]},"latency_ms":960,"cost_usd":0.0027,"tokens_in":730,"tokens_out":62}
+{"id":"fund_test_001","response":{"ticker":"MRK"},"latency_ms":905,"cost_usd":0.0022,"tokens_in":460,"tokens_out":39}
+{"id":"news_test_001","response":{"predicted_move_pct":1.2},"latency_ms":975,"cost_usd":0.0025,"tokens_in":600,"tokens_out":49}

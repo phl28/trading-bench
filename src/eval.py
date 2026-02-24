@@ -3,9 +3,10 @@
 import argparse
 import json
 import math
+import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 
 def load_jsonl(path: Path) -> List[Dict[str, Any]]:
@@ -16,13 +17,16 @@ def load_jsonl(path: Path) -> List[Dict[str, Any]]:
             if not stripped:
                 continue
             try:
-                rows.append(json.loads(stripped))
+                row = json.loads(stripped)
             except json.JSONDecodeError as exc:
                 raise ValueError(f"Invalid JSON at {path}:{line_no}: {exc}") from exc
+            if not isinstance(row, dict):
+                raise ValueError(f"Each JSONL row must be an object: {path}:{line_no}")
+            rows.append(row)
     return rows
 
 
-def get_field(obj: Any, dotted_path: str, default: Any = None) -> Any:
+def get_field(obj: Any, dotted_path: Optional[str], default: Any = None) -> Any:
     if dotted_path is None or dotted_path == "":
         return obj
     cur: Any = obj
@@ -50,7 +54,7 @@ def to_list(value: Any) -> List[Any]:
         return []
     if isinstance(value, list):
         return value
-    if isinstance(value, tuple) or isinstance(value, set):
+    if isinstance(value, (tuple, set)):
         return list(value)
     return [value]
 
@@ -67,6 +71,52 @@ def to_float(value: Any) -> float:
 
 def clamp01(value: float) -> float:
     return max(0.0, min(1.0, value))
+
+
+def parse_split_filter(raw_split: Optional[str]) -> Optional[Set[str]]:
+    if not raw_split:
+        return None
+    splits = {part.strip() for part in raw_split.split(",") if part.strip()}
+    return splits or None
+
+
+def filter_dataset_by_split(dataset_rows: List[Dict[str, Any]], split_filter: Optional[Set[str]]) -> List[Dict[str, Any]]:
+    if not split_filter:
+        return dataset_rows
+    return [row for row in dataset_rows if str(row.get("split", "")).strip() in split_filter]
+
+
+def extract_response(prediction: Dict[str, Any]) -> Dict[str, Any]:
+    raw_response = prediction.get("response", prediction.get("prediction", {}))
+    if isinstance(raw_response, dict):
+        return raw_response
+    if isinstance(raw_response, str):
+        stripped = raw_response.strip()
+        if stripped.startswith("{") and stripped.endswith("}"):
+            try:
+                parsed = json.loads(stripped)
+                if isinstance(parsed, dict):
+                    return parsed
+            except json.JSONDecodeError:
+                pass
+        return {"value": raw_response}
+    if raw_response is None:
+        return {}
+    return {"value": raw_response}
+
+
+def find_duplicate_ids(rows: List[Dict[str, Any]], key: str = "id") -> List[str]:
+    seen: Set[str] = set()
+    dups: Set[str] = set()
+    for row in rows:
+        value = row.get(key)
+        if value is None:
+            continue
+        str_value = str(value)
+        if str_value in seen:
+            dups.add(str_value)
+        seen.add(str_value)
+    return sorted(dups)
 
 
 def score_exact_match(pred: Any, truth: Any, _: Dict[str, Any]) -> Tuple[float, Dict[str, Any]]:
@@ -120,7 +170,7 @@ def _dcg(pred_ranked: List[Any], relevance: Dict[str, float], k: int) -> float:
     total = 0.0
     for idx, item in enumerate(pred_ranked[:k], start=1):
         rel = float(relevance.get(str(item), 0.0))
-        total += ((2 ** rel) - 1) / math.log2(idx + 1)
+        total += ((2**rel) - 1) / math.log2(idx + 1)
     return total
 
 
@@ -162,7 +212,7 @@ SCORERS = {
 }
 
 
-def score_task(task: Dict[str, Any], prediction: Dict[str, Any]) -> Tuple[float, Dict[str, Any]]:
+def score_task(task: Dict[str, Any], prediction: Optional[Dict[str, Any]]) -> Tuple[float, Dict[str, Any]]:
     scoring = task.get("scoring", {})
     metric = scoring.get("metric")
     if metric not in SCORERS:
@@ -170,7 +220,7 @@ def score_task(task: Dict[str, Any], prediction: Dict[str, Any]) -> Tuple[float,
     if prediction is None:
         return 0.0, {"error": "missing_prediction"}
 
-    response = prediction.get("response", {})
+    response = extract_response(prediction)
     ground_truth = task.get("ground_truth", {})
     pred_field = scoring.get("prediction_field")
     truth_field = scoring.get("truth_field")
@@ -203,14 +253,36 @@ def percentile(values: List[float], q: float) -> float:
     return vals[lower] * (1 - frac) + vals[upper] * frac
 
 
-def evaluate(dataset_rows: List[Dict[str, Any]], prediction_rows: List[Dict[str, Any]]) -> Dict[str, Any]:
-    prediction_by_id = {row.get("id"): row for row in prediction_rows if row.get("id") is not None}
-    results: List[Dict[str, Any]] = []
+def evaluate(
+    dataset_rows: List[Dict[str, Any]],
+    prediction_rows: List[Dict[str, Any]],
+    valid_prediction_ids: Optional[Set[str]] = None,
+) -> Dict[str, Any]:
+    prediction_by_id: Dict[str, Dict[str, Any]] = {}
+    for row in prediction_rows:
+        row_id = row.get("id")
+        if row_id is None:
+            continue
+        prediction_by_id[str(row_id)] = row
 
+    task_ids = [str(row.get("id")) for row in dataset_rows if row.get("id") is not None]
+    task_id_set = set(task_ids)
+    pred_id_set = set(prediction_by_id.keys())
+
+    duplicate_task_ids = find_duplicate_ids(dataset_rows, key="id")
+    duplicate_prediction_ids = find_duplicate_ids(prediction_rows, key="id")
+    if valid_prediction_ids is None:
+        valid_id_set = task_id_set
+    else:
+        valid_id_set = {str(v) for v in valid_prediction_ids}
+    extra_prediction_ids = sorted(pred_id_set - valid_id_set)
+
+    results: List[Dict[str, Any]] = []
     total_weighted = 0.0
     total_weight = 0.0
     missing_predictions = 0
 
+    split_bucket: Dict[str, Dict[str, float]] = defaultdict(lambda: {"sum": 0.0, "weight": 0.0})
     category_bucket: Dict[str, Dict[str, float]] = defaultdict(lambda: {"sum": 0.0, "weight": 0.0})
     metric_bucket: Dict[str, Dict[str, float]] = defaultdict(lambda: {"sum": 0.0, "weight": 0.0})
 
@@ -220,10 +292,12 @@ def evaluate(dataset_rows: List[Dict[str, Any]], prediction_rows: List[Dict[str,
     tokens_out = 0
 
     for task in dataset_rows:
-        task_id = task.get("id")
-        category = task.get("category", "unknown")
+        task_id_raw = task.get("id")
+        task_id = str(task_id_raw) if task_id_raw is not None else ""
+        split = str(task.get("split", "unspecified"))
+        category = str(task.get("category", "unknown"))
         scoring = task.get("scoring", {})
-        metric = scoring.get("metric", "unknown")
+        metric = str(scoring.get("metric", "unknown"))
         weight = float(scoring.get("weight", 1.0))
 
         prediction = prediction_by_id.get(task_id)
@@ -233,6 +307,9 @@ def evaluate(dataset_rows: List[Dict[str, Any]], prediction_rows: List[Dict[str,
 
         total_weighted += score * weight
         total_weight += weight
+
+        split_bucket[split]["sum"] += score * weight
+        split_bucket[split]["weight"] += weight
         category_bucket[category]["sum"] += score * weight
         category_bucket[category]["weight"] += weight
         metric_bucket[metric]["sum"] += score * weight
@@ -254,7 +331,8 @@ def evaluate(dataset_rows: List[Dict[str, Any]], prediction_rows: List[Dict[str,
 
         results.append(
             {
-                "id": task_id,
+                "id": task_id_raw,
+                "split": split,
                 "category": category,
                 "metric": metric,
                 "weight": weight,
@@ -264,6 +342,10 @@ def evaluate(dataset_rows: List[Dict[str, Any]], prediction_rows: List[Dict[str,
         )
 
     overall_score = (total_weighted / total_weight) if total_weight else 0.0
+    split_scores = {
+        split: (vals["sum"] / vals["weight"] if vals["weight"] else 0.0)
+        for split, vals in sorted(split_bucket.items())
+    }
     category_scores = {
         cat: (vals["sum"] / vals["weight"] if vals["weight"] else 0.0)
         for cat, vals in sorted(category_bucket.items())
@@ -273,13 +355,22 @@ def evaluate(dataset_rows: List[Dict[str, Any]], prediction_rows: List[Dict[str,
         for name, vals in sorted(metric_bucket.items())
     }
 
+    coverage = ((len(dataset_rows) - missing_predictions) / len(dataset_rows)) if dataset_rows else 0.0
+
     report = {
         "tasks_total": len(dataset_rows),
         "tasks_scored": len(results),
         "missing_predictions": missing_predictions,
+        "coverage": coverage,
         "overall_score": overall_score,
+        "split_scores": split_scores,
         "category_scores": category_scores,
         "metric_scores": metric_scores,
+        "input_checks": {
+            "duplicate_task_ids": duplicate_task_ids,
+            "duplicate_prediction_ids": duplicate_prediction_ids,
+            "extra_prediction_ids": extra_prediction_ids,
+        },
         "telemetry": {
             "mean_latency_ms": safe_mean(latency_ms_values),
             "p95_latency_ms": percentile(latency_ms_values, 0.95),
@@ -292,30 +383,57 @@ def evaluate(dataset_rows: List[Dict[str, Any]], prediction_rows: List[Dict[str,
     return report
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Evaluate trading benchmark predictions.")
-    parser.add_argument("--dataset", required=True, help="Path to tasks JSONL")
-    parser.add_argument("--predictions", required=True, help="Path to predictions JSONL")
-    parser.add_argument("--report-out", required=False, help="Optional output path for full JSON report")
-    args = parser.parse_args()
+def enforce_guards(report: Dict[str, Any], strict: bool, fail_on_missing: bool, fail_on_extra_predictions: bool) -> None:
+    checks = report.get("input_checks", {})
+    duplicate_task_ids = checks.get("duplicate_task_ids", [])
+    duplicate_prediction_ids = checks.get("duplicate_prediction_ids", [])
+    extra_prediction_ids = checks.get("extra_prediction_ids", [])
+    missing_predictions = int(report.get("missing_predictions", 0))
 
-    dataset_path = Path(args.dataset)
-    predictions_path = Path(args.predictions)
+    errors: List[str] = []
+    if duplicate_task_ids:
+        errors.append(f"duplicate task ids: {', '.join(duplicate_task_ids)}")
+    if duplicate_prediction_ids:
+        errors.append(f"duplicate prediction ids: {', '.join(duplicate_prediction_ids)}")
+    if fail_on_missing and missing_predictions > 0:
+        errors.append(f"missing predictions: {missing_predictions}")
+    if fail_on_extra_predictions and extra_prediction_ids:
+        errors.append(f"extra prediction ids: {', '.join(extra_prediction_ids)}")
 
-    dataset_rows = load_jsonl(dataset_path)
-    prediction_rows = load_jsonl(predictions_path)
-    report = evaluate(dataset_rows, prediction_rows)
+    if errors and strict:
+        raise ValueError("; ".join(errors))
+    if errors:
+        print(f"Warning: {'; '.join(errors)}", file=sys.stderr)
 
+
+def print_summary(dataset_path: Path, predictions_path: Path, report: Dict[str, Any]) -> None:
     print(f"Dataset: {dataset_path}")
     print(f"Predictions: {predictions_path}")
-    print(f"Tasks: {report['tasks_total']} | Missing predictions: {report['missing_predictions']}")
+    print(
+        "Tasks: "
+        f"{report['tasks_total']} | Missing predictions: {report['missing_predictions']} | Coverage: {report['coverage']:.2%}"
+    )
     print(f"Overall score: {report['overall_score']:.4f}")
+
+    print("Split scores:")
+    for split, score in report["split_scores"].items():
+        print(f"  - {split}: {score:.4f}")
+
     print("Category scores:")
     for cat, score in report["category_scores"].items():
         print(f"  - {cat}: {score:.4f}")
+
     print("Metric scores:")
     for metric, score in report["metric_scores"].items():
         print(f"  - {metric}: {score:.4f}")
+
+    checks = report["input_checks"]
+    if checks["duplicate_task_ids"] or checks["duplicate_prediction_ids"] or checks["extra_prediction_ids"]:
+        print("Input checks:")
+        print(f"  - duplicate_task_ids={len(checks['duplicate_task_ids'])}")
+        print(f"  - duplicate_prediction_ids={len(checks['duplicate_prediction_ids'])}")
+        print(f"  - extra_prediction_ids={len(checks['extra_prediction_ids'])}")
+
     telemetry = report["telemetry"]
     print(
         "Telemetry: "
@@ -326,6 +444,38 @@ def main() -> None:
         f"tokens_out={telemetry['tokens_out']}"
     )
 
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Evaluate trading benchmark predictions.")
+    parser.add_argument("--dataset", required=True, help="Path to tasks JSONL")
+    parser.add_argument("--predictions", required=True, help="Path to predictions JSONL")
+    parser.add_argument("--split", required=False, help="Comma-separated splits to evaluate (e.g. dev,test)")
+    parser.add_argument("--report-out", required=False, help="Optional output path for full JSON report")
+    parser.add_argument("--strict", action="store_true", help="Exit non-zero on input guard violations")
+    parser.add_argument("--fail-on-missing", action="store_true", help="Treat missing predictions as a guard violation")
+    parser.add_argument(
+        "--fail-on-extra-predictions",
+        action="store_true",
+        help="Treat prediction IDs not present in dataset as a guard violation",
+    )
+    args = parser.parse_args()
+
+    dataset_path = Path(args.dataset)
+    predictions_path = Path(args.predictions)
+    split_filter = parse_split_filter(args.split)
+
+    full_dataset_rows = load_jsonl(dataset_path)
+    dataset_rows = filter_dataset_by_split(full_dataset_rows, split_filter)
+    valid_prediction_ids = {str(row.get("id")) for row in full_dataset_rows if row.get("id") is not None}
+    prediction_rows = load_jsonl(predictions_path)
+    report = evaluate(dataset_rows, prediction_rows, valid_prediction_ids=valid_prediction_ids)
+
+    fail_on_missing = args.fail_on_missing or args.strict
+    fail_on_extra = args.fail_on_extra_predictions or args.strict
+    enforce_guards(report, strict=args.strict, fail_on_missing=fail_on_missing, fail_on_extra_predictions=fail_on_extra)
+
+    print_summary(dataset_path, predictions_path, report)
+
     if args.report_out:
         report_path = Path(args.report_out)
         report_path.parent.mkdir(parents=True, exist_ok=True)
@@ -335,4 +485,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

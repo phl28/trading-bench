@@ -1,47 +1,88 @@
-# Trading LLM Benchmark (Starter)
+# Trading LLM Benchmark
 
-This repo is a starter benchmark for comparing LLMs on trading-relevant tasks:
+This repo benchmarks LLMs on trading-relevant tasks:
 
 - Technical screening
 - Fundamental screening
 - News impact reasoning
 
-It is inspired by projects like Dexter, but adds objective scoring first (set overlap, ranking quality, numeric tolerance, class accuracy) and keeps LLM-as-judge optional.
+It is inspired by projects like Dexter, but emphasizes deterministic, objective scoring first. LLM-as-judge can be layered in as a secondary signal.
 
 ## Why this structure
 
-Trading benchmarks are easy to game if prompts are vague or data leakage exists. This starter enforces:
+Trading evals are easy to distort when task framing or data timing is loose. This benchmark enforces:
 
-- Point-in-time tasks (`as_of_date` on each item)
-- Structured model outputs (JSON)
+- Point-in-time tasks (`as_of_date`)
+- Structured outputs (JSON prediction payloads)
 - Deterministic scoring
-- Category-level reporting (so one strong area does not hide weak areas)
+- Split-aware reporting (`train/dev/test`)
+- Category-level breakdowns
 
 ## Quick start
 
-1. Run the evaluator on the included sample:
+1. Validate inputs:
 
 ```bash
-python3 src/eval.py \
+python3 src/validate.py \
   --dataset data/tasks.sample.jsonl \
   --predictions runs/sample_predictions.jsonl
 ```
 
-2. Add your own model run in JSONL format (one prediction per line with `id` + `response`).
+2. Evaluate all splits:
 
-3. Compare model reports over the same frozen dataset.
+```bash
+python3 src/eval.py \
+  --dataset data/tasks.sample.jsonl \
+  --predictions runs/sample_predictions.jsonl \
+  --report-out reports/sample_report.json
+```
+
+3. Evaluate only test split:
+
+```bash
+python3 src/eval.py \
+  --dataset data/tasks.sample.jsonl \
+  --predictions runs/sample_predictions.jsonl \
+  --split test
+```
+
+4. Build leaderboard across multiple run files:
+
+```bash
+python3 src/leaderboard.py \
+  --dataset data/tasks.sample.jsonl \
+  --runs-glob "runs/*.jsonl" \
+  --out-json reports/leaderboard.json \
+  --out-csv reports/leaderboard.csv
+```
+
+## JSONL formats
+
+Task row:
+
+```json
+{"id":"news_test_001","split":"test","category":"news_impact","as_of_date":"2024-08-07","prompt":"...","context":{},"ground_truth":{"value":-1.5},"scoring":{"metric":"numeric_tolerance","prediction_field":"predicted_move_pct","truth_field":"value","tolerance":1.0,"weight":1.0}}
+```
+
+Prediction row:
+
+```json
+{"id":"news_test_001","response":{"predicted_move_pct":-2.2},"latency_ms":1390,"cost_usd":0.0039}
+```
 
 ## Files
 
-- `docs/benchmark-spec.md`: benchmark design and expansion plan
-- `data/tasks.sample.jsonl`: sample tasks in benchmark format
-- `runs/sample_predictions.jsonl`: sample model predictions
-- `src/eval.py`: deterministic evaluator with weighted aggregate scoring
+- `docs/benchmark-spec.md`: benchmark design and roadmap
+- `data/tasks.sample.jsonl`: sample `train/dev/test` tasks
+- `runs/sample_predictions.jsonl`: stronger sample model run
+- `runs/sample_predictions_alt.jsonl`: weaker sample model run
+- `src/validate.py`: dataset/prediction validator
+- `src/eval.py`: split-aware evaluator with deterministic metrics
+- `src/leaderboard.py`: multi-run leaderboard builder
 
-## Next build steps
+## Suggested next steps
 
-1. Expand tasks to 300-1000+ examples with train/dev/test splits.
-2. Use historical snapshots + timestamped news so labels are verifiable.
-3. Add execution-based backtest metrics for screening outputs (e.g., top-k forward return spread).
-4. Add optional rubric grading for explanation quality.
-
+1. Expand to 100+ frozen tasks before model selection.
+2. Keep hidden test items out of prompt-tuning loops.
+3. Add backtest-linked labels for top-k screen outputs.
+4. Track model version + prompt hash in run metadata.

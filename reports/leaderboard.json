@@ -1,0 +1,46 @@
+{
+  "rows": [
+    {
+      "model": "sample_predictions",
+      "predictions_file": "runs/sample_predictions.jsonl",
+      "overall_score": 0.7603142516534375,
+      "coverage": 1.0,
+      "missing_predictions": 0,
+      "category_scores": {
+        "fundamental_screen": 1.0,
+        "news_impact": 0.6666666666666666,
+        "technical_screen": 0.614276088293646
+      },
+      "mean_latency_ms": 1310.0,
+      "p95_latency_ms": 1408.0,
+      "total_cost_usd": 0.03780000000000001,
+      "tokens_in": 6500,
+      "tokens_out": 732,
+      "rank": 1
+    },
+    {
+      "model": "sample_predictions_alt",
+      "predictions_file": "runs/sample_predictions_alt.jsonl",
+      "overall_score": 0.18673400630668902,
+      "coverage": 1.0,
+      "missing_predictions": 0,
+      "category_scores": {
+        "fundamental_screen": 0.16666666666666666,
+        "news_impact": 0.0,
+        "technical_screen": 0.39353535225340036
+      },
+      "mean_latency_ms": 956.6666666666666,
+      "p95_latency_ms": 1010.0,
+      "total_cost_usd": 0.0233,
+      "tokens_in": 5690,
+      "tokens_out": 498,
+      "rank": 2
+    }
+  ],
+  "failures": [],
+  "category_keys": [
+    "fundamental_screen",
+    "news_impact",
+    "technical_screen"
+  ]
+}
